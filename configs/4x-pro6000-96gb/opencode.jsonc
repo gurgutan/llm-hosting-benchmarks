@@ -1,0 +1,84 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "pro6000-4x96/qwen122b-fp8",
+  "providers": {
+    "pro6000-4x96": {
+      "name": "4× RTX PRO 6000 96 GB",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:18006/v1",
+        "apiKey": "{env:VLLM_API_KEY}"
+      },
+      "models": {
+        "qwen122b-fp8": {
+          "modelID": "qwen122b-fp8",
+          "name": "Qwen3.5-122B-A10B FP8",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        },
+        "qwen-coder-next-fp8": {
+          "modelID": "qwen-coder-next-fp8",
+          "name": "Qwen3-Coder-Next FP8",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        },
+        "qwen397b-nvfp4": {
+          "modelID": "qwen397b-nvfp4",
+          "name": "Qwen3.5-397B-A17B NVFP4",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        },
+        "qwen-coder-480b-nvfp4": {
+          "modelID": "qwen-coder-480b-nvfp4",
+          "name": "Qwen3-Coder-480B-A35B NVFP4",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        }
+      }
+    }
+  }
+}

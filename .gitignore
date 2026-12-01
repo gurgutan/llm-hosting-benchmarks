@@ -1,0 +1,38 @@
+# Python environments and generated files
+.venv/
+/.bench-backend-venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+
+# JavaScript dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+
+# Local configuration and benchmark results
+.env
+.env.*
+!.env.example
+!.env.*.example
+/configs/*/inventory.yml
+/runs/
+*.log
+*.retry
+
+# Editor and operating system files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

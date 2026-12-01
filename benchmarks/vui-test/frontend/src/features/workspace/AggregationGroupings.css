@@ -1,0 +1,4 @@
+.aggregation-groupings .selected-message-columns li { flex-wrap: wrap; }
+.aggregation-groupings .selected-column-name { flex-basis: 0; }
+.aggregation-groupings .interval-selector { flex-basis: 100%; gap: 4px; }
+.aggregation-groupings .interval-selector button { padding-inline: 6px; }

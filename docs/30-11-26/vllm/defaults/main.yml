@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: MIT-0
+---
+# Активный профиль модели (переопределяется через -e "vllm_active_profile=..." или group_vars)
+vllm_active_profile: "qwen_coder_480b"
+
+# Справочник конфигураций под 8x A100 40GB (320 GB VRAM total, Ampere sm_80, без NVSwitch)
+vllm_profiles:
+  # 1. Тяжёлый специализированный кодер (480B / 35B активных, ~260 GB весов -> контекст 96K в нативном FP16)
+  qwen_coder_480b:
+    model: "QuantTrio/Qwen3-Coder-480B-A35B-Instruct-AWQ"
+    dtype: "float16"
+    quantization: "awq_marlin"
+    tensor_parallel_size: 4
+    pipeline_parallel_size: 2
+    data_parallel_size: 1
+    max_model_len: 98304
+    max_num_seqs: 1
+    reasoning_parser: ""
+    tool_call_parser: "qwen3_xml"
+    extra_args:
+      - "--max-cudagraph-capture-size 256"
+
+  # 2. Главный универсал и технический писатель: окно 256K (гибридная архитектура Qwen3.5 с малым KV-кэшем), аудит ТЗ и отчёты (~30 tok/s)
+  qwen397b:
+    model: "Qwen/Qwen3.5-397B-A17B-GPTQ-Int4"
+    dtype: "auto"
+    quantization: "moe_wna16"
+    tensor_parallel_size: 4
+    pipeline_parallel_size: 2
+    data_parallel_size: 1
+    max_model_len: 262144
+    max_num_seqs: 2
+    reasoning_parser: "qwen3"
+    tool_call_parser: "qwen3_xml"
+    extra_args:
+      - "--max-cudagraph-capture-size 256"
+      - "--chat-template-content-format string"
+
+  # 3. Сильный reasoning-универсал с огромным запасом KV-кэша (~128 GB весов)
+  qwen235b_thinking:
+    model: "QuantTrio/Qwen3-235B-A22B-Thinking-2507-AWQ"
+    dtype: "float16"
+    quantization: "awq_marlin"
+    tensor_parallel_size: 4
+    pipeline_parallel_size: 2
+    data_parallel_size: 1
+    max_model_len: 131072
+    max_num_seqs: 4
+    reasoning_parser: "qwen3"
+    tool_call_parser: "hermes"
+    extra_args:
+      - "--max-cudagraph-capture-size 256"
+
+  # 4. Флагман Zhipu GLM-4.7 (358B / 32B активных, ~195 GB весов) — силён в агентском коде и архитектуре
+  glm47:
+    model: "QuantTrio/GLM-4.7-AWQ"
+    dtype: "float16"
+    quantization: "awq_marlin"
+    tensor_parallel_size: 4
+    pipeline_parallel_size: 2
+    data_parallel_size: 1
+    max_model_len: 131072
+    max_num_seqs: 4
+    reasoning_parser: "glm45"
+    tool_call_parser: "glm45"
+    extra_args:
+      - "--trust-remote-code"
+      - "--max-cudagraph-capture-size 256"
+
+  # 5. Универсальный середнячок в чистом bfloat16 без квантизации весов (~50-55 tok/s)
+  qwen122b:
+    model: "Qwen/Qwen3.5-122B-A10B"
+    dtype: "bfloat16"
+    quantization: ""
+    tensor_parallel_size: 4
+    pipeline_parallel_size: 2
+    data_parallel_size: 1
+    max_model_len: 131072
+    max_num_seqs: 4
+    reasoning_parser: "qwen3"
+    tool_call_parser: "qwen3_xml"
+    extra_args:
+      - "--max-cudagraph-capture-size 256"
+      - "--chat-template-content-format string"
+
+  # 6. Плотная (Dense) модель в чистом bfloat16: нет MoE-маршрутизации, 2 реплики (DP=2), ~80-100 tok/s суммарно
+  qwen27b:
+    model: "Qwen/Qwen3.5-27B"
+    dtype: "bfloat16"
+    quantization: ""
+    tensor_parallel_size: 4
+    pipeline_parallel_size: 1
+    data_parallel_size: 2
+    max_model_len: 131072
+    max_num_seqs: 8
+    reasoning_parser: "qwen3"
+    tool_call_parser: "qwen3_xml"
+    extra_args:
+      - "--max-cudagraph-capture-size 256"
+      - "--chat-template-content-format string"
+
+  # 7. Быстрый кодер без размышлений (non-thinking) для потоковых тестов и бойлерплейта (~70+ tok/s)
+  qwen_coder_next:
+    model: "Qwen/Qwen3-Coder-Next"
+    dtype: "bfloat16"
+    quantization: ""
+    tensor_parallel_size: 4
+    pipeline_parallel_size: 2
+    data_parallel_size: 1
+    max_model_len: 131072
+    max_num_seqs: 8
+    reasoning_parser: ""
+    tool_call_parser: "qwen3_xml"
+    extra_args:
+      - "--chat-template-content-format string"
+      - "--max-cudagraph-capture-size 256"
+
+# ==============================================================================
+# ОТКЛЮЧЁННЫЕ / НЕПОДХОДЯЩИЕ ДЛЯ 8x A100 40GB ПРОФИЛИ (НЕ ЗАПУСКАТЬ НА ЭТОМ ЖЕЛЕЗЕ)
+# ==============================================================================
+#
+# NOTE: не взлетело никак — deadlock в ядре MarlinExperts между NUMA-узлами на A100
+#  minimax_m25:
+#    model: "cyankiwi/MiniMax-M2.5-AWQ-4bit"
+#    dtype: "auto"
+#    quantization: ""
+#    tensor_parallel_size: 4
+#    pipeline_parallel_size: 2
+#    data_parallel_size: 1
+#    max_model_len: 131072
+#    max_num_seqs: 8
+#    reasoning_parser: "minimax_m2"
+#    tool_call_parser: "minimax_m2"
+#    extra_args:
+#      - "--trust-remote-code"
+#      - "--enforce-eager"
+#      - "--disable-custom-all-reduce"
+#      - "--max-num-batched-tokens 8192"
+#
+# NOTE: Прогнозные тяжеловесы 2027 (Qwen4 / DeepSeek V4) — требуют >=512-768 GB RAM и медленно работают через PCIe 4.0 offload
+#  qwen4_400b:
+#    model: "Qwen/Qwen4-400B-A20B-Int4"
+#  deepseek_v4_600b:
+#    model: "deepseek-ai/DeepSeek-V4-600B-Int4"
+#  qwen4_flagship:
+#    model: "Qwen/Qwen4-750B-A35B-Int4"
+#  deepseek_v4_flagship:
+#    model: "deepseek-ai/DeepSeek-V4-1T-Int4"
+
+# Алиас на выбранный профиль (используется во всех задачах роли)
+vllm_current: "{{ vllm_profiles[vllm_active_profile] }}"
+
+# Системные пакеты и драйверы (без системного nvidia-cuda-toolkit — JIT использует nvcc из venv)
+vllm_apt_packages:
+  - curl
+  - zstd
+  - tar
+  - nginx
+  - pciutils
+  - python3-dev
+  - build-essential
+  - linux-headers-generic
+  - nvidia-driver-595-server
+  - nvidia-utils-595-server
+  - nvidia-fabricmanager-595
+
+# Управляет полным обновлением ОС (false — защита от внепланового ребута при переключении моделей)
+vllm_apt_upgrade: false
+
+# Переведите в true, если модель уже скачана в кэш и сервер изолирован от интернета
+vllm_offline_mode: false
+
+# Пути и системный пользователь
+vllm_uv_bin: "{{ uv_install_dir | default('/usr/local/bin') }}/uv"
+vllm_user: "vllm"
+vllm_group: "vllm"
+vllm_home_dir: "/usr/share/vllm"
+vllm_venv_dir: "/opt/vllm/venv"
+vllm_cuda_dir: "/opt/vllm/cuda"
+
+# Сетевые и общие параметры движка
+vllm_host: "127.0.0.1"
+vllm_port: 8000
+vllm_gpu_memory_utilization: 0.92
+vllm_hf_token: ""
+
+vllm_security_token: "{{undef()}}"
+nginx_proxy_port: 80
+vllm_allowed_ips: []

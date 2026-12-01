@@ -1,0 +1,93 @@
+---
+- name: Создать каталоги стека, мониторинга и кэша моделей
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ vllm_benchmark_dir }}"
+    - "{{ vllm_benchmark_dir }}/prometheus"
+    - "{{ vllm_benchmark_dir }}/grafana/datasources"
+    - "{{ vllm_benchmark_dir }}/grafana/dashboards"
+    - "{{ vllm_benchmark_dir }}/grafana/json"
+    - "{{ vllm_hf_cache_dir }}"
+
+- name: Записать переменные доступа к vLLM
+  ansible.builtin.copy:
+    dest: "{{ vllm_benchmark_dir }}/vllm.env"
+    content: |
+      VLLM_API_KEY={{ vllm_api_key }}
+      HF_TOKEN={{ vllm_hf_token }}
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Записать переменные доступа к Grafana
+  ansible.builtin.copy:
+    dest: "{{ vllm_benchmark_dir }}/grafana.env"
+    content: |
+      GF_SECURITY_ADMIN_PASSWORD={{ vllm_grafana_admin_password }}
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Настроить опрос /metrics в Prometheus
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ vllm_benchmark_dir }}/prometheus/prometheus.yml"
+    mode: "0644"
+  register: vllm_benchmark_prometheus_config
+
+- name: Установить источник данных и дашборд Grafana
+  ansible.builtin.copy:
+    src: "grafana/{{ item }}"
+    dest: "{{ vllm_benchmark_dir }}/grafana/{{ item }}"
+    mode: "0644"
+  register: vllm_benchmark_grafana_config
+  loop:
+    - datasources/prometheus.yml
+    - dashboards/provider.yml
+    - json/vllm.json
+
+- name: Подготовить Docker Compose из выбранного профиля
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ vllm_benchmark_dir }}/compose.yaml"
+    mode: "0644"
+
+- name: Запустить и проверить стек
+  block:
+    - name: Проверить конфигурацию Compose перед запуском
+      ansible.builtin.command:
+        argv: [docker, compose, config, --quiet]
+        chdir: "{{ vllm_benchmark_dir }}"
+      changed_when: false
+      no_log: true
+
+    - name: Запустить vLLM, Prometheus и Grafana
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - --progress
+          - plain
+          - up
+          - --detach
+          - --wait
+          - --wait-timeout
+          - "{{ vllm_start_timeout_seconds | string }}"
+        chdir: "{{ vllm_benchmark_dir }}"
+      register: vllm_benchmark_compose_up
+      changed_when: >-
+        (vllm_benchmark_compose_up.stdout ~ vllm_benchmark_compose_up.stderr)
+        is search('(?m)\\b(?:Created|Recreated|Started|Pulled)\\s*$')
+
+    - name: Проверить API и мониторинг
+      ansible.builtin.import_tasks: verify.yml
+  rescue:
+    - name: Сообщить, что стенд не прошёл проверку готовности
+      ansible.builtin.fail:
+        msg: >-
+          Профиль {{ vllm_active_profile }} или мониторинг не готов.
+          В каталоге {{ vllm_benchmark_dir }} проверьте конфигурацию командой
+          sudo docker compose config --quiet и журналы командой sudo docker compose logs --tail=100.

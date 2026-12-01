@@ -1,0 +1,36 @@
+[project]
+name = "vui-backend"
+version = "0.2.1"
+description = "Django and Lamb backend for the VictoriaLogs Log Explorer prototype"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "django>=6.0.3",
+    "django-asgi-lifespan>=0.5.1",
+    "granian[uvloop]>=2.7.1",
+    "httpx>=0.28.1",
+    "lamb[boost]",
+    "psycopg[c]>=3.3.5",
+    "pydantic>=2.12.5",
+    "prometheus-client>=0.26.0",
+    "uvicorn>=0.52.4",
+    "cryptography>=46.0.5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.6",
+    "ty>=0.0.78",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+src = ["."]
+target-version = "py314"
+
+[tool.uv.sources]
+lamb = { git = "https://github.com/ESCape-Tech-LLC/lamb-core.git", rev = "v3.6.4" }

@@ -1,0 +1,82 @@
+.search-admin { block-size: 100%; }
+
+.source-form-fields,
+.search-settings-controls {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  container-type: inline-size;
+}
+
+.source-form-fields :is(label:not(.access-admin-check), .search-limit-field) {
+  display: grid;
+  gap: .3rem;
+}
+.source-form-fields h4 { margin: 0 0 .35rem; font-size: .9375rem; }
+.source-form-fields p { margin: 0; }
+.source-form-fields small,
+.search-limit-field small,
+.search-settings-comparison small { color: var(--settings-muted); font-size: .8125rem; }
+
+.source-connection {
+  min-width: 0;
+  padding: .75rem;
+  border-radius: .375rem;
+  background: var(--surface-deep);
+  overflow-wrap: anywhere;
+}
+
+.source-connection dl { display: grid; gap: .3rem; margin: 0 0 .55rem; }
+.source-connection dl > div { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.source-connection dt { color: var(--settings-muted); }
+.source-connection dd { margin: 0; }
+.search-settings-shell { max-width: 54rem; }
+.search-admin-settings { min-width: 0; }
+.search-settings-controls { padding: 0 0 1rem; }
+.search-settings-group {
+  min-width: 0;
+  margin: 0;
+  padding: .75rem 1rem 1rem;
+  border: 1px solid var(--settings-edge);
+  border-radius: .75rem;
+  background: var(--surface);
+}
+
+.search-settings-group legend { padding-inline: .35rem; font-weight: 650; }
+.search-settings-group > p { margin: 0 0 .65rem; }
+.search-settings-grid { display: grid; gap: .8rem 1rem; grid-template-columns: minmax(0, 1fr); }
+.search-limit-field { display: grid; gap: .3rem; align-content: start; }
+.search-limit-field input { font-variant-numeric: tabular-nums; }
+.search-limit-field input[aria-invalid="true"] { border-color: #ffc1bd; }
+.search-settings-comparison {
+  margin-block: 1rem;
+  padding: .85rem;
+  border: 1px solid var(--settings-input-edge);
+  border-radius: .75rem;
+  background: var(--surface);
+}
+.search-settings-comparison h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.search-settings-comparison table {
+  width: 100%;
+  margin-block-end: .75rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: .875rem;
+}
+.search-settings-comparison caption { text-align: start; color: var(--settings-muted); }
+.search-settings-comparison :is(th, td) {
+  padding: .45rem .25rem;
+  border-block-end: 1px solid var(--settings-edge);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.search-settings-comparison th:first-child { width: 50%; }
+.search-settings-comparison small { display: block; color: #f3cb92; }
+.search-settings-comparison p { margin: 0 0 .55rem; }
+
+@container (min-width: 33rem) {
+  .search-settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

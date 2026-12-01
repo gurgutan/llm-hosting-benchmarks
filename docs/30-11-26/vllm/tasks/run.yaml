@@ -1,0 +1,61 @@
+---
+- name: "vLLM | model - notify about downloading {{ vllm_current.model }}"
+  ansible.builtin.debug:
+    msg: "Запуск фонового скачивания {{ vllm_current.model }} (профиль '{{ vllm_active_profile }}'). Проверка каждые 60 секунд..."
+  when: not (vllm_offline_mode | default(false))
+
+- name: "vLLM | model - pre-download {{ vllm_current.model }} from Hugging Face"
+  become: true
+  become_user: "{{ vllm_user }}"
+  ansible.builtin.command:
+    cmd: >
+      {{ vllm_venv_dir }}/bin/python -c
+      "from huggingface_hub import snapshot_download; snapshot_download('{{ vllm_current.model }}')"
+  environment:
+    HF_HOME: "{{ vllm_home_dir }}/.cache/huggingface"
+    HF_TOKEN: "{{ vllm_hf_token }}"
+    HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    HF_HUB_ENABLE_HF_TRANSFER: "1"
+  register: vllm_model_download
+  changed_when: false
+  async: 7200
+  poll: 60
+  when: not (vllm_offline_mode | default(false))
+
+- name: vLLM | systemd - restart vllm to load model into 8x A100 VRAM
+  become: true
+  ansible.builtin.systemd:
+    name: vllm
+    daemon_reload: true
+    state: restarted
+    enabled: true
+
+- name: vLLM | validate - wait for model loading and healthcheck
+  ansible.builtin.uri:
+    url: "http://{{ '127.0.0.1' if vllm_host == '0.0.0.0' else vllm_host }}:{{ vllm_port }}/health"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: vllm_health_status
+  until: vllm_health_status.status == 200
+  retries: 240
+  delay: 5
+
+- name: vLLM | Proxy - validate secured OpenAI-compatible access
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ nginx_proxy_port }}/v1/models"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vllm_security_token }}"
+    status_code: 200
+    timeout: 10
+  retries: 5
+  delay: 3
+  no_log: true
+
+- name: vLLM | validate - debug
+  ansible.builtin.debug:
+    msg: >
+      Профиль '{{ vllm_active_profile }}' ({{ vllm_current.model }}) запущен!
+      Топология: TP={{ vllm_current.tensor_parallel_size }}, PP={{ vllm_current.pipeline_parallel_size }}, DP={{ vllm_current.data_parallel_size | default(1) }}.
+      URL: http://{{ ansible_facts['default_ipv4']['address'] | default('localhost') }}:{{ nginx_proxy_port }}/v1

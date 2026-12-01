@@ -1,0 +1,6 @@
+---
+all:
+  hosts:
+    pro6000-4x96:
+      ansible_host: 192.0.2.6
+      ansible_user: ubuntu

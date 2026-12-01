@@ -1,0 +1,7 @@
+---
+- name: Проверить профиль и оборудование
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Развернуть сервисы и дождаться готовности стенда
+  ansible.builtin.import_tasks: deploy.yml
+  when: not ansible_check_mode

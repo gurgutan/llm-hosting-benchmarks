@@ -1,0 +1,7 @@
+---
+- name: Развернуть стенд 2× RTX PRO 6000 96 GB
+  hosts: all
+  gather_facts: false
+  become: true
+  roles:
+    - vllm_2x_pro6000_96gb

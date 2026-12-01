@@ -1,0 +1,298 @@
+{
+  "uid": "vllm-benchmark",
+  "title": "Бенчмарки vLLM",
+  "schemaVersion": 39,
+  "editable": false,
+  "tags": [
+    "vllm",
+    "benchmark"
+  ],
+  "timezone": "browser",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Токены в секунду",
+      "description": "Входные и выходные токены на запросах к vLLM.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ток/с",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (model_name) (rate(vllm:prompt_tokens_total[$__rate_interval]))",
+          "legendFormat": "{{model_name}} вход"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (model_name) (rate(vllm:generation_tokens_total[$__rate_interval]))",
+          "legendFormat": "{{model_name}} выход"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Активные и ожидающие запросы",
+      "description": "Размер очереди и число запросов, которые обрабатывает движок.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (model_name) (vllm:num_requests_running)",
+          "legendFormat": "{{model_name}} выполняются"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (model_name) (vllm:num_requests_waiting)",
+          "legendFormat": "{{model_name}} ждут"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Время до первого токена (TTFT)",
+      "description": "Серверная задержка до первого токена, измеренная vLLM.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le, model_name) (rate(vllm:time_to_first_token_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate(vllm:time_to_first_token_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} p95"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Интервал между токенами (ITL)",
+      "description": "Задержка между выходными токенами на сервере.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le, model_name) (rate(vllm:inter_token_latency_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate(vllm:inter_token_latency_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} p95"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Полное время запроса",
+      "description": "Задержка одного запроса по данным vLLM.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le, model_name) (rate(vllm:e2e_request_latency_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate(vllm:e2e_request_latency_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} p95"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Очередь, prefill и decode",
+      "description": "p95 по трём фазам обработки запроса.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate(vllm:request_queue_time_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} очередь"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate(vllm:request_prefill_time_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} prefill"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate(vllm:request_decode_time_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{model_name}} decode"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "KV-кэш и повторно использованные токены",
+      "description": "Заполнение KV-кэша и доля попаданий при поиске токенов префикса.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (model_name) (vllm:kv_cache_usage_perc)",
+          "legendFormat": "{{model_name}} заполнение KV"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (model_name) (rate(vllm:prefix_cache_hits_total[$__rate_interval])) / sum by (model_name) (rate(vllm:prefix_cache_queries_total[$__rate_interval]))",
+          "legendFormat": "{{model_name}} попадания префикса"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Завершённые запросы в секунду",
+      "description": "Завершения по причинам, которые фиксирует vLLM.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vllm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (model_name, finished_reason) (rate(vllm:request_success_total[$__rate_interval]))",
+          "legendFormat": "{{model_name}} {{finished_reason}}"
+        }
+      ]
+    }
+  ]
+}

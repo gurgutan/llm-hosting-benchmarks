@@ -1,0 +1,39 @@
+---
+- name: Сверить активную модель и фактический лимит окна через API vLLM
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ vllm_api_port }}/v1/models"
+    headers:
+      Authorization: "Bearer {{ vllm_api_key }}"
+    use_proxy: false
+    status_code: 200
+  register: vllm_benchmark_models
+  failed_when: >-
+    vllm_benchmark_models.status != 200 or
+    (vllm_benchmark_models.json.data
+     | selectattr('id', 'equalto', vllm_active_profile)
+     | selectattr('max_model_len', 'equalto', vllm_benchmark_context)
+     | list | length) != 1
+  no_log: true
+
+- name: Дождаться успешного опроса vLLM в Prometheus
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ vllm_prometheus_port }}/api/v1/query?query=up%7Bjob%3D%22vllm%22%7D"
+    use_proxy: false
+    status_code: 200
+  register: vllm_benchmark_scrape
+  until: >-
+    vllm_benchmark_scrape.status == 200 and
+    vllm_benchmark_scrape.json.data.result | length == 1 and
+    vllm_benchmark_scrape.json.data.result[0].value[1] == '1'
+  retries: 20
+  delay: 3
+
+- name: Дождаться готовности Grafana
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ vllm_grafana_port }}/api/health"
+    use_proxy: false
+    status_code: 200
+  register: vllm_benchmark_grafana_health
+  until: vllm_benchmark_grafana_health.status == 200 and vllm_benchmark_grafana_health.json.database == 'ok'
+  retries: 20
+  delay: 3

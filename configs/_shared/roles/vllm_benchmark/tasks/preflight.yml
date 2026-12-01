@@ -1,0 +1,59 @@
+---
+- name: Проверить, что профиль модели предусмотрен на этом стенде
+  ansible.builtin.assert:
+    that:
+      - vllm_active_profile in vllm_benchmark_allowed_profiles
+      - vllm_active_profile in vllm_benchmark_profiles
+    fail_msg: >-
+      Профиль {{ vllm_active_profile }} недоступен для {{ vllm_benchmark_stand }}.
+      Доступны {{ vllm_benchmark_allowed_profiles | join(', ') }}.
+
+- name: Проверить выбранные индексы GPU
+  ansible.builtin.assert:
+    that:
+      - vllm_gpu_ids | type_debug == 'list'
+      - vllm_gpu_ids | length == vllm_benchmark_default_gpu_ids | length
+      - vllm_gpu_ids | map('string') | unique | list | length == vllm_gpu_ids | length
+      - vllm_gpu_ids | map('string') | reject('match', '^[0-9]+$') | list | length == 0
+    fail_msg: Укажите список разных целочисленных индексов GPU по числу карт стенда.
+
+- name: Проверить переменные доступа
+  ansible.builtin.assert:
+    that:
+      - vllm_api_key is match('^[!-~]+\\Z')
+      - vllm_grafana_admin_password | length > 0
+      - vllm_grafana_admin_password is match('^[^\\r\\n]+\\Z')
+      - vllm_hf_token is match('^[^\\r\\n]*\\Z')
+    fail_msg: >-
+      Задайте VLLM_API_KEY без пробелов и GRAFANA_ADMIN_PASSWORD в одну строку.
+      HF_TOKEN при необходимости тоже задаётся в одну строку.
+
+- name: Прочитать список карт и объём видеопамяти
+  ansible.builtin.command:
+    argv:
+      - nvidia-smi
+      - --query-gpu=index,name,memory.total
+      - --format=csv,noheader,nounits
+  register: vllm_benchmark_gpu_inventory
+  changed_when: false
+  check_mode: false
+
+- name: Сверить модель и VRAM каждой выбранной карты
+  ansible.builtin.assert:
+    that:
+      - gpu_rows | length == 1
+      - gpu_fields[1] is search(vllm_benchmark_gpu_name)
+      - gpu_fields[2] | int >= vllm_benchmark_min_memory_mib
+    fail_msg: >-
+      GPU {{ item }} не соответствует стенду {{ vllm_benchmark_stand }}.
+      Данные nvidia-smi для этого индекса — {{ gpu_rows | join(', ') | default('GPU отсутствует', true) }}.
+  vars:
+    gpu_rows: "{{ vllm_benchmark_gpu_inventory.stdout_lines | select('match', '^' ~ item ~ ',') | list }}"
+    gpu_fields: "{{ (gpu_rows | first | default('')).split(',') | map('trim') | list }}"
+  loop: "{{ vllm_gpu_ids }}"
+
+- name: Проверить, что Docker Compose установлен
+  ansible.builtin.command:
+    argv: [docker, compose, version, --short]
+  changed_when: false
+  check_mode: false

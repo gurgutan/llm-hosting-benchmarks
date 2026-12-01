@@ -1,0 +1,154 @@
+---
+- name: vLLM | install | apt - cache update and upgrade all packages
+  become: true
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: dist
+    cache_valid_time: 3600
+  register: vllm_apt_upgrade_result
+  when: vllm_apt_upgrade | default(false)
+
+- name: vLLM | install | apt - install common packages
+  become: true
+  ansible.builtin.package:
+    name: "{{ vllm_apt_packages }}"
+    state: present
+  register: vllm_package_install_result
+
+- name: vLLM | install | apt - reboot for nvidia drivers become visible
+  become: true
+  ansible.builtin.reboot:
+    msg: "Перезагрузка запущена через Ansible"
+    connect_timeout: 5
+    reboot_timeout: 600
+    pre_reboot_delay: 0
+    post_reboot_delay: 30
+    test_command: whoami
+  when: vllm_package_install_result.changed or (vllm_apt_upgrade_result.changed | default(false))
+
+- name: vLLM | install | check if NVIDIA NVSwitch hardware is present
+  ansible.builtin.command:
+    cmd: "lspci -n -d 10de::0680"
+  register: vllm_nvswitch_check
+  changed_when: false
+  failed_when: false
+
+- name: vLLM | install | system - enable nvidia-fabricmanager if NVSwitch is present
+  become: true
+  ansible.builtin.systemd:
+    name: nvidia-fabricmanager
+    state: started
+    enabled: true
+  when: vllm_nvswitch_check.stdout | trim | length > 0
+
+- name: vLLM | install | system - disable nvidia-fabricmanager if no NVSwitch found
+  become: true
+  ansible.builtin.systemd:
+    name: nvidia-fabricmanager
+    state: stopped
+    enabled: false
+  when: vllm_nvswitch_check.stdout | trim | length == 0
+  failed_when: false
+
+- name: vLLM | install | verify uv is installed
+  ansible.builtin.stat:
+    path: "{{ vllm_uv_bin }}"
+  register: vllm_uv_stat
+  failed_when: not vllm_uv_stat.stat.exists
+
+- name: vLLM | install | system - add user group
+  become: true
+  ansible.builtin.group:
+    name: "{{ vllm_group }}"
+    system: true
+    state: present
+
+- name: vLLM | install | system - add user
+  become: true
+  ansible.builtin.user:
+    name: "{{ vllm_user }}"
+    group: "{{ vllm_group }}"
+    create_home: true
+    home: "{{ vllm_home_dir }}"
+    shell: /bin/false
+    system: true
+    state: present
+
+- name: vLLM | install | system - add user to GPU groups
+  become: true
+  ansible.builtin.user:
+    name: "{{ vllm_user }}"
+    groups:
+      - video
+      - render
+    append: true
+  ignore_errors: true
+
+- name: vLLM | install | create application directory
+  become: true
+  ansible.builtin.file:
+    path: /opt/vllm
+    state: directory
+    owner: "{{ vllm_user }}"
+    group: "{{ vllm_group }}"
+    mode: '0755'
+
+- name: vLLM | install | create venv with uv
+  become: true
+  become_user: "{{ vllm_user }}"
+  ansible.builtin.command:
+    cmd: "{{ vllm_uv_bin }} venv {{ vllm_venv_dir }} --python /usr/bin/python3"
+    chdir: "{{ vllm_home_dir }}"
+    creates: "{{ vllm_venv_dir }}/bin/python"
+  environment:
+    HOME: "{{ vllm_home_dir }}"
+
+- name: vLLM | install | install vLLM, CUDA compiler and HF tools via uv
+  become: true
+  become_user: "{{ vllm_user }}"
+  ansible.builtin.command:
+    cmd: >
+      {{ vllm_uv_bin }} pip install --python {{ vllm_venv_dir }}/bin/python
+      vllm huggingface_hub hf_transfer nvidia-cuda-nvcc nvidia-cuda-runtime
+    chdir: "{{ vllm_home_dir }}"
+  environment:
+    HOME: "{{ vllm_home_dir }}"
+    UV_CACHE_DIR: "{{ vllm_home_dir }}/.cache/uv"
+  register: vllm_uv_install
+  changed_when: "'Installed' in vllm_uv_install.stderr or 'Installed' in vllm_uv_install.stdout"
+  async: 900
+  poll: 10
+
+- name: vLLM | install | locate bundled nvcc inside venv
+  ansible.builtin.find:
+    paths: "{{ vllm_venv_dir }}"
+    patterns: "nvcc"
+    file_type: file
+    recurse: true
+  register: vllm_bundled_nvcc
+
+- name: vLLM | install | link bundled CUDA toolkit as CUDA_HOME
+  become: true
+  ansible.builtin.file:
+    src: "{{ vllm_bundled_nvcc.files[0].path | dirname | dirname }}"
+    dest: "{{ vllm_cuda_dir }}"
+    state: link
+    owner: "{{ vllm_user }}"
+    group: "{{ vllm_group }}"
+    force: true
+  when: vllm_bundled_nvcc.matched > 0
+
+- name: vLLM | install | pre-download FlashInfer precompiled kernels
+  become: true
+  become_user: "{{ vllm_user }}"
+  ansible.builtin.command:
+    cmd: "{{ vllm_venv_dir }}/bin/vllm download-kernels"
+    chdir: "{{ vllm_home_dir }}"
+  environment:
+    HOME: "{{ vllm_home_dir }}"
+    CUDA_HOME: "{{ vllm_cuda_dir }}"
+    PATH: "{{ vllm_cuda_dir }}/bin:{{ vllm_venv_dir }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  register: vllm_kernels_download
+  changed_when: false
+  failed_when: false
+  when: not (vllm_offline_mode | default(false))

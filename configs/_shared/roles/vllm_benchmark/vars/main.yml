@@ -1,0 +1,25 @@
+---
+vllm_benchmark_context: 32768
+vllm_benchmark_max_num_seqs: 4
+vllm_benchmark_profiles:
+  qwen122b-fp8:
+    checkpoint: Qwen/Qwen3.5-122B-A10B-FP8
+    revision: a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9
+    language_only: true
+    reasoning_parser: qwen3
+  qwen-coder-next-fp8:
+    checkpoint: Qwen/Qwen3-Coder-Next-FP8
+    revision: da6e2ed27304dd39abadd9c82ef50e8de67bdd4c
+  qwen397b-nvfp4:
+    checkpoint: nvidia/Qwen3.5-397B-A17B-NVFP4
+    revision: 12b28061efd8145b11226e4fab2528ee4f39ef09
+    language_only: true
+    reasoning_parser: qwen3
+  qwen-coder-480b-nvfp4:
+    checkpoint: nvidia/Qwen3-Coder-480B-A35B-Instruct-NVFP4
+    revision: 7cd997a9ba42019dd3da402a106744f9b50d26c6
+
+vllm_benchmark_model: "{{ vllm_benchmark_profiles[vllm_active_profile] }}"
+vllm_benchmark_image: vllm/vllm-openai:v0.33.0@sha256:d825baf9ce4b1b6bfc5ecc7b79880c7e6748c65a72d697ce3d47607aafa84c6e
+vllm_prometheus_image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+vllm_grafana_image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101

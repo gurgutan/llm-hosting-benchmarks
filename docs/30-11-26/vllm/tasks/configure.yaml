@@ -1,0 +1,202 @@
+---
+- name: vLLM | systemd - configure service
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/vllm.service
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      [Unit]
+      Description=vLLM Service ({{ vllm_active_profile }} - {{ vllm_current.model }})
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=simple
+      User={{ vllm_user }}
+      Group={{ vllm_group }}
+      WorkingDirectory={{ vllm_home_dir }}
+      Environment="HOME={{ vllm_home_dir }}"
+      Environment="HF_HUB_OFFLINE=1"
+      Environment="PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
+      Environment="NCCL_P2P_LEVEL=NVL"
+      Environment="NCCL_IB_DISABLE=1"
+      Environment="VLLM_USE_FLASHINFER_SAMPLER=0"
+      Environment="VLLM_WORKER_MULTIPROC_METHOD=spawn"
+      Environment="CUDA_HOME={{ vllm_cuda_dir }}"
+      {% if vllm_hf_token | default('') | length > 0 %}
+      Environment="HF_TOKEN={{ vllm_hf_token }}"
+      {% endif %}
+      Environment="PATH={{ vllm_cuda_dir }}/bin:{{ vllm_venv_dir }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      {% set vllm_args = [
+        '--host ' ~ vllm_host,
+        '--port ' ~ vllm_port,
+        '--tensor-parallel-size ' ~ vllm_current.tensor_parallel_size,
+        '--pipeline-parallel-size ' ~ vllm_current.pipeline_parallel_size,
+        '--gpu-memory-utilization ' ~ vllm_gpu_memory_utilization,
+        '--max-model-len ' ~ vllm_current.max_model_len,
+        '--max-num-seqs ' ~ vllm_current.max_num_seqs,
+        '--dtype ' ~ vllm_current.dtype,
+        '--enable-prefix-caching',
+        '--enable-chunked-prefill'
+      ]
+      + (['--data-parallel-size ' ~ vllm_current.data_parallel_size] if ((vllm_current.data_parallel_size | default(1) | int) > 1) else [])
+      + (['--quantization ' ~ vllm_current.quantization] if (vllm_current.quantization | default('') | length > 0) else [])
+      + (['--reasoning-parser ' ~ vllm_current.reasoning_parser] if (vllm_current.reasoning_parser | default('') | length > 0) else [])
+      + (['--enable-auto-tool-choice', '--tool-call-parser ' ~ vllm_current.tool_call_parser] if (vllm_current.tool_call_parser | default('') | length > 0) else [])
+      + (vllm_current.extra_args | default([])) %}
+      ExecStart={{ vllm_venv_dir }}/bin/vllm serve {{ vllm_current.model }} {{ vllm_args | join(' ') }}
+
+      Restart=always
+      RestartSec=5
+      TimeoutStopSec=60
+      KillMode=mixed
+      LimitNOFILE=65536
+      LimitMEMLOCK=infinity
+
+      [Install]
+      WantedBy=multi-user.target
+  register: vllm_service_config
+  no_log: "{{ (vllm_hf_token | default('') | length) > 0 }}"
+
+# block: security proxy
+- name: vLLM | Proxy - configure Nginx main
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      user www-data;
+      worker_processes auto;
+
+      error_log /var/log/nginx/error.log notice;
+      pid /var/run/nginx.pid;
+
+      events
+      {
+          worker_connections 4096;
+      }
+
+      http
+      {
+          include /etc/nginx/mime.types;
+          default_type application/octet-stream;
+
+          sendfile on;
+          tcp_nopush on;
+          tcp_nodelay on;
+          keepalive_timeout 600;
+          types_hash_max_size 2048;
+          server_tokens off;
+          large_client_header_buffers 4 64k;
+          charset utf-8;
+          client_max_body_size 1G;
+          client_body_timeout 600s;
+
+          map "$time_iso8601 # $msec" $time_iso8601_ms
+          {
+              "~(^[^+]+)(\+[0-9:]+) # \d+\.(\d+)$" $1.$3$2;
+          }
+
+          log_format graylog_json escape=json '{"ts": "$time_iso8601_ms", '
+              '"remote_addr": "$remote_addr", '
+              '"body_bytes_sent": $body_bytes_sent, '
+              '"request_time": $request_time, '
+              '"response_status": $status, '
+              '"request": "$request", '
+              '"request_method": "$request_method", '
+              '"host": "$host",'
+              '"upstream_cache_status": "$upstream_cache_status", '
+              '"upstream_response_time": $upstream_response_time, '
+              '"upstream_addr": "$upstream_addr", '
+              '"http_x_forwarded_for": "$http_x_forwarded_for", '
+              '"http_referrer": "$http_referer", '
+              '"http_user_agent": "$http_user_agent", '
+              '"http_version": "$server_protocol" }';
+
+          access_log /var/log/nginx/access.log graylog_json;
+
+          gzip on;
+          gzip_disable "msie6";
+          gzip_types text/plain text/css application/json application/x-javascript text/xml application/xml
+          application/xml+rss text/javascript application/javascript;
+          gzip_comp_level 5;
+          gzip_vary on;
+          gzip_min_length 1280;
+          gzip_http_version 1.0;
+
+          include /etc/nginx/conf.d/*.conf;
+      }
+  register: nginx_main_config
+
+- name: vLLM | Proxy - remove stock default configs from conf.d
+  become: true
+  ansible.builtin.file:
+    path: "/etc/nginx/conf.d/{{ item }}"
+    state: absent
+  loop:
+    - default.conf
+    - default
+  register: nginx_conf_d_default_removed
+
+- name: vLLM | Proxy - configure Nginx site
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/vllm.conf
+    owner: root
+    group: root
+    mode: '0640'
+    content: |
+      map $http_authorization $is_authorized {
+          default 0;
+          "Bearer {{ vllm_security_token }}" 1;
+      }
+
+      server {
+          listen {{ nginx_proxy_port }};
+          server_name _;
+          {% if vllm_allowed_ips | default([]) | length > 0 %}
+          {% for ip in vllm_allowed_ips %}
+          allow {{ ip }};
+          {% endfor %}
+          deny all;
+          {% endif %}
+
+          location / {
+              if ($is_authorized = 0) {
+                  return 401 "Unauthorized\n";
+              }
+
+              proxy_pass http://127.0.0.1:{{ vllm_port }};
+              proxy_set_header Host localhost;
+              proxy_set_header Connection "";
+              proxy_http_version 1.1;
+
+              proxy_buffering off;
+              proxy_read_timeout 600s;
+          }
+      }
+  register: nginx_site_config
+  no_log: true
+
+- name: vLLM | Proxy - remove default Nginx config from sites-enabled
+  become: true
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  register: nginx_default_removed
+
+- name: vLLM | Proxy - restart Nginx
+  become: true
+  ansible.builtin.systemd:
+    name: nginx
+    state: restarted
+    enabled: true
+  when: >
+    nginx_main_config.changed or
+    nginx_site_config.changed or
+    nginx_default_removed.changed or
+    nginx_conf_d_default_removed.changed

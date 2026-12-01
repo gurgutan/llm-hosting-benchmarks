@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: vLLM | validate selected profile exists
+  ansible.builtin.assert:
+    that:
+      - vllm_active_profile in vllm_profiles
+    fail_msg: "Неизвестный профиль '{{ vllm_active_profile }}'. Доступные: {{ vllm_profiles.keys() | list }}"
+  tags:
+    - always
+
+- name: vLLM | step install
+  import_tasks: install.yaml
+  tags:
+    - vllm
+    - install
+    - vllm_install
+
+- name: vLLM | step configure
+  import_tasks: configure.yaml
+  tags:
+    - vllm
+    - configure
+    - vllm_configure
+
+- name: vLLM | step run
+  import_tasks: run.yaml
+  tags:
+    - vllm
+    - run
+    - vllm_run

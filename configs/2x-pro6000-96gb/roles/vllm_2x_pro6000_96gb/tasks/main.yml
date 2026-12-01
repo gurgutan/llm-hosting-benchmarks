@@ -1,0 +1,12 @@
+---
+- name: Применить параметры стенда 2× RTX PRO 6000 96 GB
+  ansible.builtin.import_role:
+    name: vllm_benchmark
+  vars:
+    vllm_benchmark_stand: "2x-pro6000-96gb"
+    vllm_benchmark_default_gpu_ids: ["0","1"]
+    vllm_benchmark_gpu_name: 'RTX PRO 6000(?:\s|$)'
+    vllm_benchmark_min_memory_mib: 92160
+    vllm_benchmark_allowed_profiles:
+      - qwen122b-fp8
+      - qwen-coder-next-fp8

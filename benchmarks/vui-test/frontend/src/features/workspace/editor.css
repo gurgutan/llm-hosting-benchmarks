@@ -1,0 +1,68 @@
+.workspace-editor { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 100%; height: var(--editor-height, calc(100vh - 250px)); min-height: 300px; margin-top: 8px; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.workspace-editor-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border-soft); }
+.workspace-editor-header > div { min-width: 0; }
+.workspace-editor-header span { color: var(--subtle); font-size: 12px; }
+.workspace-editor-header h2 { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 18px; line-height: 1.35; }
+.workspace-editor-layout { display: grid; grid-template-columns: minmax(440px, 500px) minmax(0, 1fr); min-width: 0; min-height: 0; }
+.workspace-editor-form { display: grid; align-content: start; gap: 20px; min-width: 0; min-height: 0; overflow: auto; padding: 20px; border-right: 1px solid var(--border-soft); }
+.workspace-editor label { min-width: 0; }
+.workspace-editor label > span, .metric-count-scope > span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.workspace-editor input, .workspace-editor select { width: 100%; min-width: 0; height: 30px; padding: 0 10px; font-size: 14px; }
+.workspace-editor button { min-height: 34px; font-size: 13px; }
+.workspace-editor fieldset { min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--border-soft); border-radius: 6px; }
+.workspace-editor legend { padding: 0 5px; font-size: 15px; font-weight: 600; }
+.editor-section { background: rgb(13 20 39 / 20%); }
+.editor-search-criteria, .message-table-columns { display: grid; gap: 12px; }
+.workspace-editor .message-table-columns { gap: 6px; }
+.editor-search-criteria p, .message-table-columns p, .editor-help, .percentile-control small { margin: 0; color: var(--subtle); font-size: 13px; line-height: 1.5; }
+.visualization-selector > div, .interval-selector { display: flex; flex-wrap: wrap; gap: 6px; }
+.visualization-selector > label { display: block; margin-top: 14px; }
+.visualization-selector button, .interval-selector button { padding: 5px 10px; border: 1px solid var(--border-soft); border-radius: 4px; color: var(--muted); background: var(--surface-deep); }
+.visualization-selector button.selected, .interval-selector button.selected { border-color: var(--accent); color: #fff; background: #31405d; box-shadow: inset 0 -2px var(--accent); }
+.workspace-editor .editor-remove { width: 30px; height: 30px; min-height: 30px; padding: 4px; }
+.editor-add-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.metric-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 30px; align-items: center; gap: 6px; margin-bottom: 6px; }
+.metric-row > .editor-remove { grid-column: 3; grid-row: 1; }
+.metric-row > .metric-column-name { grid-column: 1 / -1; }
+.metric-row > .workspace-check { grid-column: 1 / -1; }
+.metric-count-scope p { display: flex; align-items: center; height: 30px; margin: 0; color: var(--subtle); font-size: 14px; }
+.percentile-control { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px 12px; align-items: end; }
+.percentile-control small { grid-column: 1 / -1; }
+.workspace-editor-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 6px; }
+.editor-query-controls .row-limit { grid-column: 1 / -1; }
+.editor-query-controls .row-limit input { width: 100px; }
+.message-column-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 230px; gap: 2px 8px; overflow: auto; }
+.message-table-columns .workspace-check { min-height: 22px; gap: 5px; }
+.message-column-order-section { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+.message-column-order-section h3 { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.workspace-editor .workspace-check { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 14px; }
+.workspace-editor input[type="checkbox"] { width: 16px; height: 16px; flex-shrink: 0; }
+.workspace-editor-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border-soft); background: var(--surface); }
+.workspace-editor-actions > div { display: flex; gap: 8px; }
+.workspace-editor-actions button { padding: 7px 14px; }
+.workspace-preview { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; overflow: auto; padding: 20px; background: #171e32; }
+.workspace-preview h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.workspace-preview > .workspace-chart-frame { flex: 1; min-height: 220px; }
+.workspace-preview > .workspace-number-metric { min-height: 160px; }
+.editor-query-details { order: 1; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.editor-query-details summary { cursor: pointer; color: var(--subtle); font-size: 13px; }
+.workspace-preview code { display: block; margin-top: 12px; overflow-wrap: anywhere; color: #70d9ff; font: 12px/1.5 Monaco, Menlo, Consolas, monospace; }
+.workspace-editor :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .workspace-editor { height: auto; min-height: 480px; overflow: visible; }
+  .workspace-editor-layout { grid-template-columns: 1fr; }
+  .workspace-editor-form { overflow: visible; border-right: 0; border-bottom: 1px solid var(--border-soft); }
+  .workspace-preview { min-height: 220px; overflow: visible; }
+  .workspace-editor-actions { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; }
+}
+@media (max-width: 480px) {
+  .workspace-editor-form, .workspace-preview { padding: 12px; }
+  .workspace-editor fieldset { padding: 10px; }
+  .percentile-control { grid-template-columns: 1fr; }
+  .workspace-editor-actions { padding: 10px; gap: 8px; }
+}
+
+.message-column-order { margin: 0; padding-left: 1.35rem; }
+.message-column-order li { display: flex; align-items: center; min-height: 22px; gap: 3px; }
+.message-column-order li .text-button { width: 22px; min-height: 22px; height: 22px; padding: 0; line-height: 1; }
+.message-column-order li span { flex: 1; }

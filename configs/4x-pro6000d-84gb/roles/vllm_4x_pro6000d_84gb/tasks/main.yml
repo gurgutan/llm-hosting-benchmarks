@@ -1,0 +1,14 @@
+---
+- name: Применить параметры стенда 4× RTX PRO 6000D 84 GB
+  ansible.builtin.import_role:
+    name: vllm_benchmark
+  vars:
+    vllm_benchmark_stand: "4x-pro6000d-84gb"
+    vllm_benchmark_default_gpu_ids: ["0","1","2","3"]
+    vllm_benchmark_gpu_name: 'RTX PRO 6000D(?:\s|$)'
+    vllm_benchmark_min_memory_mib: 81920
+    vllm_benchmark_allowed_profiles:
+      - qwen122b-fp8
+      - qwen-coder-next-fp8
+      - qwen397b-nvfp4
+      - qwen-coder-480b-nvfp4

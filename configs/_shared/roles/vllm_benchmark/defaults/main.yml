@@ -1,0 +1,18 @@
+---
+vllm_active_profile: qwen122b-fp8
+vllm_gpu_ids: "{{ vllm_benchmark_default_gpu_ids }}"
+vllm_gpu_memory_utilization: 0.90
+vllm_kv_cache_dtype: fp8
+vllm_prefix_caching: true
+vllm_offline_mode: false
+
+vllm_benchmark_dir: /opt/vllm-benchmark
+vllm_hf_cache_dir: "{{ vllm_benchmark_dir }}/huggingface"
+vllm_start_timeout_seconds: 7200
+vllm_api_port: 8000
+vllm_prometheus_port: 9090
+vllm_grafana_port: 3000
+
+vllm_api_key: "{{ lookup('ansible.builtin.env', 'VLLM_API_KEY') }}"
+vllm_hf_token: "{{ lookup('ansible.builtin.env', 'HF_TOKEN') }}"
+vllm_grafana_admin_password: "{{ lookup('ansible.builtin.env', 'GRAFANA_ADMIN_PASSWORD') }}"

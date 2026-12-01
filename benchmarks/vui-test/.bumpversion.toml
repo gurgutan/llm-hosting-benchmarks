@@ -1,0 +1,63 @@
+[tool.bumpversion]
+current_version = "0.2.1"
+parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
+serialize = ["{major}.{minor}.{patch}"]
+commit = true
+message = "Bump version: {current_version} → {new_version}"
+tag = true
+tag_name = "v{new_version}"
+tag_message = "Bump version: {current_version} → {new_version}"
+pre_commit_hooks = [
+  "uv lock --directory backend",
+  "make openapi",
+  "git add -- backend/uv.lock docs/generated/openapi.json frontend/src/shared/api/schema.d.ts",
+]
+
+[[tool.bumpversion.files]]
+filename = "VERSION"
+
+[[tool.bumpversion.files]]
+filename = "backend/vui/__init__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "backend/pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "docs/generated/openapi.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "frontend/package.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "frontend/package-lock.json"
+search = '''
+{{
+  "name": "@vui/frontend",
+  "version": "{current_version}",
+'''
+replace = '''
+{{
+  "name": "@vui/frontend",
+  "version": "{new_version}",
+'''
+
+[[tool.bumpversion.files]]
+filename = "frontend/package-lock.json"
+search = '''
+    "": {{
+      "name": "@vui/frontend",
+      "version": "{current_version}",
+'''
+replace = '''
+    "": {{
+      "name": "@vui/frontend",
+      "version": "{new_version}",
+'''

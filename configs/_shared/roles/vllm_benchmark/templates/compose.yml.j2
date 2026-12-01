@@ -1,0 +1,99 @@
+name: vllm-benchmark
+
+services:
+  vllm:
+    image: {{ vllm_benchmark_image }}
+    restart: "on-failure:3"
+    ipc: host
+    ports:
+      - "127.0.0.1:{{ vllm_api_port }}:8000"
+    env_file:
+      - path: ./vllm.env
+        format: raw
+    environment:
+      HF_HUB_OFFLINE: "{{ (vllm_offline_mode | bool) | ternary('1', '0') }}"
+    volumes:
+      - {{ (vllm_hf_cache_dir ~ ':/root/.cache/huggingface') | to_json }}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: {{ vllm_gpu_ids | map('string') | list | to_json }}
+              capabilities: [gpu]
+    command:
+      - {{ vllm_benchmark_model.checkpoint }}
+      - --revision
+      - {{ vllm_benchmark_model.revision }}
+      - --served-model-name
+      - {{ vllm_active_profile }}
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --tensor-parallel-size
+      - "{{ vllm_gpu_ids | length }}"
+      - --max-model-len
+      - "{{ vllm_benchmark_context }}"
+      - --max-num-seqs
+      - "{{ vllm_benchmark_max_num_seqs }}"
+      - --max-num-batched-tokens
+      - "4096"
+      - --gpu-memory-utilization
+      - "{{ vllm_gpu_memory_utilization }}"
+      - --kv-cache-dtype
+      - "{{ vllm_kv_cache_dtype }}"
+      - --cpu-offload-gb
+      - "0"
+      - --enable-chunked-prefill
+      - "{{ (vllm_prefix_caching | bool) | ternary('--enable-prefix-caching', '--disable-prefix-caching') }}"
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - qwen3_coder
+{% if vllm_benchmark_model.language_only | default(false) %}
+      - --language-model-only
+{% endif %}
+{% if vllm_benchmark_model.reasoning_parser is defined %}
+      - --reasoning-parser
+      - {{ vllm_benchmark_model.reasoning_parser }}
+{% endif %}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 5s
+      start_period: "{{ vllm_start_timeout_seconds }}s"
+      retries: 3
+
+  prometheus:
+    image: {{ vllm_prometheus_image }}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ vllm_prometheus_port }}:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    labels:
+      benchmark.config: "{{ vllm_benchmark_prometheus_config.checksum }}"
+
+  grafana:
+    image: {{ vllm_grafana_image }}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ vllm_grafana_port }}:3000"
+    env_file:
+      - path: ./grafana.env
+        format: raw
+    volumes:
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/json:/etc/grafana/benchmark-dashboards:ro
+      - grafana-data:/var/lib/grafana
+    labels:
+      benchmark.config: "{{ vllm_benchmark_grafana_config.results | map(attribute='checksum') | join(':') }}"
+
+volumes:
+  prometheus-data:
+  grafana-data:

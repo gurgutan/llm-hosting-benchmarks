@@ -1,0 +1,15 @@
+.selected-message-columns { display: flex; flex-direction: column; gap: 2px; list-style: none; padding: 0; margin: 0; }
+.selected-message-columns li { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.selected-column-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.column-drag-handle { cursor: grab; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; min-height: 28px; user-select: none; -webkit-user-drag: element; }
+.workspace-editor .selected-message-columns .text-button { display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex: none; min-width: 25px; padding: 4px; }
+.column-search-results { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; margin-top: 6px; }
+.column-search-results button { text-align: left; }
+.ordered-field-picker { display: grid; gap: 6px; min-width: 0; }
+.ordered-field-picker .selected-message-columns li { flex-wrap: wrap; }
+.ordered-field-extra { flex-basis: 100%; min-width: 0; }
+.ordered-field-extra:empty { display: none; }
+.column-search-results [role="listbox"] { display: flex; flex-direction: column; gap: 4px; }
+.column-search-results [role="option"] button { width: 100%; overflow-wrap: anywhere; }
+.column-search-results [aria-selected="true"] button { outline: 2px solid currentColor; outline-offset: -2px; }
+.ordered-field-reason { margin: 0; }

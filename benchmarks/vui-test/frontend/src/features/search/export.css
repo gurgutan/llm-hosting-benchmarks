@@ -1,0 +1,12 @@
+.search-export-control { position: relative; display: flex; align-items: center; }
+.search-export-status { position: absolute; top: 100%; right: 0; z-index: 20; max-width: min(32rem, 90vw); margin: 4px 0; padding: 10px; border: 1px solid var(--border-soft); background: var(--surface); box-shadow: 0 4px 14px #0006; }
+.search-export-dialog { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow: auto; color: var(--text); background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; padding: 20px; }
+.search-export-dialog::backdrop { background: #0009; }
+.search-export-dialog h2 { margin: 0 0 16px; font-size: 18px; }
+.search-export-dialog p { font-size: 13px; line-height: 1.5; }
+.export-columns { min-width: 0; margin: 0 0 16px; border: 1px solid var(--border-soft); padding: 12px; }
+.export-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.export-options label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.export-options input { box-sizing: border-box; width: 100%; }
+.search-export-dialog footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+@media (max-width: 480px) { .export-options { grid-template-columns: 1fr; } }

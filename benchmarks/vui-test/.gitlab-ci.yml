@@ -1,0 +1,67 @@
+stages:
+  - build
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+variables:
+  SUBGROUP_NAME: vui
+  DOCKER_BUILDKIT: "1"
+
+default:
+  tags:
+    - ubuntu-docker
+
+.build-and-push-image:
+  stage: build
+  before_script:
+    - >-
+      printf '%s' "$HARBOR_TOKEN"
+      | docker login --username "${HARBOR_USERNAME:?Set Harbor username}"
+      --password-stdin "$HARBOR_ADDRESS"
+  script:
+    - |
+      IMAGE_VERSION="$(tr -d '\r\n' < VERSION)"
+      IMAGE_VERSION_MINOR="${IMAGE_VERSION%.*}"
+      IMAGE_NAME="${HARBOR_ADDRESS}/${PROJECT_NAME:?Set Harbor project}/${SUBGROUP_NAME}/${APP_NAME}"
+
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        IMAGE_CHANNEL="${IMAGE_NAME}:latest"
+        IMAGE_TAGGED="${IMAGE_NAME}:${IMAGE_VERSION}"
+        IMAGE_MINOR="${IMAGE_NAME}:${IMAGE_VERSION_MINOR}"
+        IMAGE_SHA="${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}"
+      else
+        IMAGE_CHANNEL="${IMAGE_NAME}:${CI_COMMIT_REF_SLUG}"
+        IMAGE_TAGGED="${IMAGE_NAME}:${CI_COMMIT_REF_SLUG}-${IMAGE_VERSION}"
+        IMAGE_MINOR="${IMAGE_NAME}:${CI_COMMIT_REF_SLUG}-${IMAGE_VERSION_MINOR}"
+        IMAGE_SHA="${IMAGE_NAME}:${CI_COMMIT_REF_SLUG}-${CI_COMMIT_SHORT_SHA}"
+      fi
+
+      docker build --pull \
+        --tag "$IMAGE_CHANNEL" \
+        --tag "$IMAGE_TAGGED" \
+        --tag "$IMAGE_MINOR" \
+        --tag "$IMAGE_SHA" \
+        --file "$DOCKERFILE" \
+        "$BUILD_CONTEXT"
+      docker inspect "$IMAGE_TAGGED"
+      docker push "$IMAGE_CHANNEL"
+      docker push "$IMAGE_TAGGED"
+      docker push "$IMAGE_MINOR"
+      docker push "$IMAGE_SHA"
+
+Build and push backend:
+  extends: .build-and-push-image
+  variables:
+    APP_NAME: backend
+    DOCKERFILE: backend/Dockerfile
+    BUILD_CONTEXT: backend
+
+Build and push frontend:
+  extends: .build-and-push-image
+  variables:
+    APP_NAME: frontend
+    DOCKERFILE: frontend/Dockerfile
+    BUILD_CONTEXT: frontend
